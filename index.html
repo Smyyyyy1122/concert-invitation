@@ -1283,7 +1283,7 @@ const sectionMembers = {
         };
         
         const img = document.createElement('img');
-        img.src = member.img;
+        img.src = encodeURI(member.img);
         img.alt = member.name;
         img.style.cssText = 'width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 2vw; border: 1px solid #d4af37;';
         
