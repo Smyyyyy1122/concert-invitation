@@ -659,6 +659,56 @@
   </style>
 </head>
 <body>
+  <!-- 全屏加载页面（毛玻璃效果） -->
+<div id="loadingScreen" style="
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(5, 7, 12, 0.85);
+    backdrop-filter: blur(12px);
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    transition: opacity 0.6s ease-out;
+">
+    
+    <!-- 标题 -->
+    <h1 style="font-size: clamp(1.5rem, 8vw, 2.5rem); font-weight: 500; letter-spacing: 6px; color: #f3e7c4; text-shadow: 0 0 10px #b49450, 0 0 25px #b49450, 0 0 40px #d4af37; margin-bottom: 30px; text-align: center;">
+    我歌唱的理由<br>有很多
+</h1>
+    
+    <!-- 加载动画（旋转圈圈） -->
+    <div style="width: 48px; height: 48px; border: 3px solid rgba(212, 175, 55, 0.2); border-top-color: #d4af37; border-radius: 50%; animation: loadingSpin 0.8s linear infinite; margin-bottom: 30px;"></div>
+    
+    <!-- 加载文字 -->
+    <p style="color: #d4af37; font-size: clamp(0.85rem, 3.5vw, 1rem); letter-spacing: 2px; margin-bottom: 16px;">努力加载中...</p>
+    
+    <!-- 进度条容器 -->
+    <div style="width: 60%; max-width: 260px; height: 4px; background: rgba(212, 175, 55, 0.2); border-radius: 4px; overflow: hidden; margin-bottom: 8px;">
+        <div id="loadProgressBar" style="width: 0%; height: 100%; background: #d4af37; border-radius: 4px; transition: width 0.2s ease-out;"></div>
+    </div>
+    
+    <!-- 进度百分比 -->
+    <p id="loadPercent" style="color: #ab9f7a; font-size: clamp(0.7rem, 2.8vw, 0.8rem);">0%</p>
+    
+    <!-- 装饰 -->
+    <div style="margin-top: 40px; display: flex; gap: 8px;">
+        <div style="width: 30px; height: 1px; background: rgba(212, 175, 55, 0.3);"></div>
+        <div style="width: 8px; height: 1px; background: rgba(212, 175, 55, 0.6);"></div>
+        <div style="width: 30px; height: 1px; background: rgba(212, 175, 55, 0.3);"></div>
+    </div>
+</div>
+
+<style>
+    @keyframes loadingSpin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+    }
+</style>
   <div class="swipe-container" id="swipeContainer">
     <canvas id="bgCanvas" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none;"></canvas>
     <!-- 页面1：封面页 -->
@@ -1556,6 +1606,79 @@ if (thanksPage && thanksScrollBox) {
     
     observerThanks.observe(thanksPage);
 }
+
+// ========== 图片预加载 + 进度条 ==========
+(function() {
+    const loadingScreen = document.getElementById('loadingScreen');
+    const progressBar = document.getElementById('loadProgressBar');
+    const percentText = document.getElementById('loadPercent');
+    
+    // 收集所有需要加载的图片
+    const allImages = document.querySelectorAll('img');
+    const totalImages = allImages.length;
+    let loadedImages = 0;
+    
+    function updateProgress() {
+        const percent = Math.floor((loadedImages / totalImages) * 100);
+        if (progressBar) progressBar.style.width = percent + '%';
+        if (percentText) percentText.innerText = percent + '%';
+    }
+    
+    function checkAllLoaded() {
+        if (loadedImages >= totalImages) {
+            // 额外等待 0.5 秒，让动画更平滑
+            setTimeout(() => {
+                loadingScreen.style.opacity = '0';
+                setTimeout(() => {
+                    loadingScreen.style.display = 'none';
+                }, 600);
+            }, 500);
+        }
+    }
+    
+    if (totalImages === 0) {
+        // 没有图片，直接隐藏加载页
+        if (loadingScreen) loadingScreen.style.display = 'none';
+        return;
+    }
+    
+    // 遍历所有图片，强制加载
+    allImages.forEach(img => {
+        if (img.complete && img.naturalWidth !== 0) {
+            // 图片已加载完成
+            loadedImages++;
+            updateProgress();
+            checkAllLoaded();
+        } else {
+            // 图片未加载，监听加载事件
+            img.addEventListener('load', () => {
+                loadedImages++;
+                updateProgress();
+                checkAllLoaded();
+            });
+            img.addEventListener('error', () => {
+                // 加载失败也算进度（避免卡死）
+                loadedImages++;
+                updateProgress();
+                checkAllLoaded();
+            });
+            // 触发重新加载（针对懒加载图片）
+            if (img.loading === 'lazy') {
+                img.loading = 'eager';
+            }
+        }
+    });
+    
+    // 超时保护：最多 8 秒后强制关闭
+    setTimeout(() => {
+        if (loadingScreen && loadingScreen.style.display !== 'none') {
+            loadingScreen.style.opacity = '0';
+            setTimeout(() => {
+                loadingScreen.style.display = 'none';
+            }, 600);
+        }
+    }, 8000);
+})();
     
 // 页面加载完成后执行
 window.addEventListener('load', () => {
